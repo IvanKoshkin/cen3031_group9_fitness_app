@@ -78,7 +78,7 @@ def log_in(request):
     if user is None:
         return JsonResponse({"detail": "Incorrect username or password."}, status=400)
     login(request, user)
-    return JsonResponse({"userId": user.id})
+    return JsonResponse({"userId": user.id, "isSuperuser": user.is_superuser})
 
 
 @csrf_exempt
