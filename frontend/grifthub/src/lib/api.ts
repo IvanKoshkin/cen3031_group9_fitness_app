@@ -12,7 +12,7 @@ export const USE_MOCK = false;
 
 // Django's dev server. On a phone running Expo Go, "localhost" means the
 // phone itself, so replace this with your computer's IP (e.g. http://192.168.1.20:8000).
-export const API_BASE = "http://localhost:8000";
+export const API_BASE = "http://192.168.0.130:8000/";
 
 // ---------- Types: the shape of the data we expect back ----------
 
