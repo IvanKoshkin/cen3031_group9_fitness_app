@@ -84,8 +84,17 @@ class LoginLogoutTests(TestCase):
     def test_the_right_password_logs_you_in(self):
         response = self.log_in("ana", "lift-heavy-2026")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"userId": self.ana.id})
+        self.assertEqual(response.json(), {"userId": self.ana.id, "isSuperuser": False})
         self.assertEqual(self.client.session["_auth_user_id"], str(self.ana.id))
+
+    def test_superusers_are_identified_in_the_login_response(self):
+        self.ana.is_superuser = True
+        self.ana.save(update_fields=["is_superuser"])
+
+        response = self.log_in("ana", "lift-heavy-2026")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"userId": self.ana.id, "isSuperuser": True})
 
     def test_the_wrong_password_is_rejected_without_saying_which_part_was_wrong(self):
         for username, password in [("ana", "wrong-password"), ("nobody", "lift-heavy-2026")]:

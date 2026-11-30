@@ -97,7 +97,10 @@ export async function signUp(input: SignUpInput): Promise<{ userId: number }> {
   return request("/api/auth/register/", { method: "POST", body: JSON.stringify(input) });
 }
 
-export async function logIn(username: string, password: string): Promise<{ userId: number }> {
+export async function logIn(
+  username: string,
+  password: string,
+): Promise<{ userId: number; isSuperuser?: boolean }> {
   if (USE_MOCK) {
     await wait(600);
     if (password.length < 8) throw new Error("Incorrect username or password.");
