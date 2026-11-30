@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import Client, TestCase
 
 GOOD_SIGN_UP = {
     "username": "ana",
@@ -108,3 +108,20 @@ class LoginLogoutTests(TestCase):
         response = self.client.post("/api/auth/logout/")
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("_auth_user_id", self.client.session)
+
+
+class CsrfTests(TestCase):
+    # the normal test client skips CSRF checks, so turn them on here
+    def setUp(self):
+        self.client = Client(enforce_csrf_checks=True)
+
+    def test_sign_up_without_a_csrf_token_is_rejected(self):
+        response = self.client.post("/api/auth/register/", GOOD_SIGN_UP, content_type="application/json")
+        self.assertEqual(response.status_code, 403)
+
+    def test_sign_up_works_with_the_token_from_the_csrf_endpoint(self):
+        token = self.client.get("/api/auth/csrf/").json()["csrfToken"]
+        response = self.client.post(
+            "/api/auth/register/", GOOD_SIGN_UP, content_type="application/json", headers={"X-CSRFToken": token}
+        )
+        self.assertEqual(response.status_code, 201)

@@ -4,8 +4,8 @@ from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.middleware.csrf import get_token
+from django.views.decorators.http import require_GET, require_POST
 
 # our proposal says sign-up is for UF students, so only UF emails can register
 ALLOWED_EMAIL_DOMAIN = "ufl.edu"
@@ -25,9 +25,13 @@ def text(data, key):
     return value if isinstance(value, str) else ""
 
 
+# the app gets a fresh CSRF token here before each POST
+@require_GET
+def csrf_token(request):
+    return JsonResponse({"csrfToken": get_token(request)})
+
+
 # create an account and log the new user in
-# csrf_exempt on these views because the app has no CSRF token before it logs in
-@csrf_exempt
 @require_POST
 def register(request):
     data = read_json(request)
@@ -63,7 +67,6 @@ def register(request):
     return JsonResponse({"userId": user.id}, status=201)
 
 
-@csrf_exempt
 @require_POST
 def log_in(request):
     data = read_json(request)
@@ -81,7 +84,6 @@ def log_in(request):
     return JsonResponse({"userId": user.id, "isSuperuser": user.is_superuser})
 
 
-@csrf_exempt
 @require_POST
 def log_out(request):
     logout(request)

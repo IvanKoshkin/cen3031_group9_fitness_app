@@ -60,10 +60,14 @@ export type WorkoutLog = WorkoutLogInput & {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (options.method === "POST") {
+    headers["X-CSRFToken"] = await getCsrfToken();
+  }
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
     credentials: "include",
-    headers: { "Content-Type": "application/json", ...options.headers },
+    headers: { ...headers, ...options.headers },
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -71,6 +75,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     throw new Error(body.detail ?? "Something went wrong. Please try again.");
   }
   return body as T;
+}
+
+// Django rejects a POST without a CSRF token. We get a new one before every POST
+// because Django changes the token when someone logs in.
+async function getCsrfToken(): Promise<string> {
+  const data = await request<{ csrfToken: string }>("/api/auth/csrf/");
+  return data.csrfToken;
 }
 
 // ---------- The actual API calls ----------
