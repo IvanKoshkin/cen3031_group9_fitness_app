@@ -26,7 +26,7 @@ export default function Welcome() {
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
         {/* Top: brand */}
-        <Text style={styles.brand}>GRIFTHUB</Text>
+        <Text style={styles.brand}>GRITHUB</Text>
 
         {/* Middle: the pitch */}
         <View style={styles.hero}>
