@@ -3,8 +3,7 @@ from django.shortcuts import render, get_object_or_404
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_GET, require_POST
 
 import json
 from datetime import date
@@ -13,17 +12,20 @@ from .models import Exercise, WorkoutLog, start_of_current_week
 from .standings import weekly_standings
 
 
+@require_GET
 def index(request):
     return HttpResponse("Hello, world. You're at the leaderboards index.")
 
 
 # all exercises sorted by name
+@require_GET
 def exercise_list(request):
     exercises = Exercise.objects.order_by("exercise_name").values("id", "exercise_name", "category")
     return JsonResponse({"exercises": list(exercises)})
 
 
 # one exercise by id 404 if it doesn't exist
+@require_GET
 def exercise_detail(request, exercise_id):
     exercise = get_object_or_404(Exercise, pk=exercise_id)
     return JsonResponse({
@@ -34,6 +36,7 @@ def exercise_detail(request, exercise_id):
 
 
 # this week's leaderboard, in the format the frontend's Leaderboard type expects
+@require_GET
 def weekly_leaderboard(request):
     today = timezone.localdate()
     entries = [
@@ -56,13 +59,9 @@ def weekly_leaderboard(request):
         "entries": entries,
     })
 
-@csrf_exempt
-@require_http_methods(["POST", "OPTIONS"])
+@require_POST
 def logs(request):
     """Create a workout log and return the score calculated by the server."""
-    if request.method == "OPTIONS":
-        return JsonResponse({})
-
     if not request.user.is_authenticated:
         return JsonResponse({"detail": "You must be logged in to log a workout."}, status=401)
 
