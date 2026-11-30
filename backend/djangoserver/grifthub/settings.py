@@ -10,20 +10,27 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
+import socket
 from pathlib import Path
+
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# loads your own settings from the .env file next to manage.py (git ignores it)
+load_dotenv(BASE_DIR / '.env')
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-@9t*27uqntsixvgpv-di(s2rop+9l74l6q+s69apsckbbm)iu9'
+SECRET_KEY = os.environ['SECRET_KEY']
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DEBUG') == 'True'
 
 ALLOWED_HOSTS = []
 
@@ -53,8 +60,22 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-CORS_ALLOW_ALL_ORIGINS = True
+# this computer's IP on your network, so a phone on the same Wi-Fi can open the app
+try:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+        udp.connect(('192.0.2.1', 80))  # any outside address works, nothing is actually sent
+        LAN_IP = udp.getsockname()[0]
+except OSError:  # not on a network
+    LAN_IP = '127.0.0.1'
+
+# browsers can only use the API from our app: on this computer, on a phone on the same
+# Wi-Fi, or at any address in EXTRA_FRONTEND_URLS in .env
+FRONTEND_URLS = ['http://localhost:8081', 'http://127.0.0.1:8081', f'http://{LAN_IP}:8081']
+FRONTEND_URLS += os.environ.get('EXTRA_FRONTEND_URLS', '').split()
+CORS_ALLOWED_ORIGINS = FRONTEND_URLS
 CORS_ALLOW_CREDENTIALS = True
+# the app runs on a different port, so Django's CSRF check has to trust it too
+CSRF_TRUSTED_ORIGINS = FRONTEND_URLS
 
 ROOT_URLCONF = 'grifthub.urls'
 
