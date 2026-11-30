@@ -15,6 +15,8 @@ import { Button } from "@/components/Button";
 import { TextField } from "@/components/TextField";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { createWorkoutLog, getExercises, type Exercise } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { saveWorkout } from "@/lib/workoutHistory";
 
 const INTENSITIES = ["light", "moderate", "vigorous"] as const;
 type Intensity = (typeof INTENSITIES)[number];
@@ -22,6 +24,7 @@ type Intensity = (typeof INTENSITIES)[number];
 const titleCase = (value: string) => value[0].toUpperCase() + value.slice(1);
 
 export function WorkoutLogForm() {
+  const { user } = useAuth();
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [selected, setSelected] = useState<Exercise | null>(null);
   const [query, setQuery] = useState("");
@@ -62,8 +65,26 @@ export function WorkoutLogForm() {
         minutes: parsedMinutes,
         intensity,
       });
+      // Keep a copy for the Workout history screen (see src/lib/workoutHistory.ts).
+      if (user) {
+        await saveWorkout(user.userId, {
+          id: workout.id,
+          exerciseName: selected.exercise_name,
+          category: selected.category,
+          minutes: workout.minutes,
+          intensity: workout.intensity,
+          performedOn: workout.performedOn,
+          pointsAwarded: workout.pointsAwarded,
+          flagged: workout.flagged,
+          loggedAt: new Date().toISOString(),
+        });
+      }
       setMinutes("");
-      setMessage(`Workout logged. You earned ${workout.pointsAwarded} points.`);
+      setMessage(
+        workout.flagged
+          ? `Workout logged for ${workout.pointsAwarded} points. It's under review, so the points will count once a moderator approves it.`
+          : `Workout logged. You earned ${workout.pointsAwarded} points.`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to log workout.");
     } finally {

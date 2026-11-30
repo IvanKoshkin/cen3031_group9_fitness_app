@@ -7,6 +7,7 @@ import { Button } from "@/components/Button";
 import { TextField } from "@/components/TextField";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { signUp } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 
 // SIGN-UP SCREEN (user creation).
 //
@@ -36,7 +37,10 @@ function validate(values: {
   if (!values.displayName.trim()) errors.displayName = "Enter a display name.";
   else if (values.displayName.trim().length > 30) errors.displayName = "Keep it under 30 characters.";
 
+  // The backend only accepts UF emails (see backend/djangoserver/accounts/views.py).
   if (!/^\S+@\S+\.\S+$/.test(values.email)) errors.email = "Enter a valid email address.";
+  else if (!values.email.trim().toLowerCase().endsWith("@ufl.edu"))
+    errors.email = "Use your @ufl.edu email.";
 
   // Django's MinimumLengthValidator defaults to 8.
   if (values.password.length < 8) errors.password = "Use at least 8 characters.";
@@ -48,6 +52,7 @@ function validate(values: {
 }
 
 export default function SignUp() {
+  const { refresh } = useAuth();
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -66,9 +71,11 @@ export default function SignUp() {
 
     setSubmitting(true);
     try {
-      await signUp({ username, displayName: displayName.trim(), email, password });
+      await signUp({ username, displayName: displayName.trim(), email: email.trim(), password });
+      // Signing up also logs you in, so tell the rest of the app.
+      await refresh();
       // replace() instead of push(): the user can't press "back" into the sign-up form.
-      router.replace("/leaderboard");
+      router.replace("/home");
     } catch (err) {
       // Keep everything they typed; just show what went wrong.
       setServerError(err instanceof Error ? err.message : "Couldn't create your account.");
@@ -122,6 +129,7 @@ export default function SignUp() {
               value={email}
               onChangeText={setEmail}
               error={errors.email}
+              hint="Grifthub is for UF students, so use your @ufl.edu email."
               keyboardType="email-address"
               autoComplete="email"
             />

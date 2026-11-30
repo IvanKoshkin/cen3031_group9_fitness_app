@@ -25,22 +25,28 @@ To add a library, use `npx expo install <name>`, not `npm install`. It picks a v
 ```
 src/
   app/                      every file here is a screen (Expo Router)
-    _layout.tsx             wraps all screens (a "Stack": screens slide over each other)
-    index.tsx               /              Welcome screen
+    _layout.tsx             wraps all screens; also sets up "who's logged in"
+    index.tsx               /              Welcome (skipped if you're already logged in)
     how-it-works.tsx        /how-it-works  Intro to the scoring rules
     sign-up.tsx             /sign-up       Create account (form + validation)
     login.tsx               /login
-    (tabs)/                 the main app, with a bottom tab bar
-      _layout.tsx           defines the tabs
-      home.tsx              /home          Dashboard placeholder
+    history.tsx             /history       Workout history (saved on this device)
+    (tabs)/                 the main app, with a bottom tab bar (logged-in users only)
+      _layout.tsx           defines the tabs; sends logged-out users to Welcome
+      home.tsx              /home          Dashboard: rank, points, Log a workout, top 3
       leaderboard.tsx       /leaderboard   Weekly leaderboard
-  components/               reusable pieces: Button, TextField, Avatar
+      log-workout.tsx       /log-workout   Log a workout form
+      profile.tsx           /profile       Your stats, shortcuts, Log out
+  components/               reusable pieces: Button, TextField, Avatar, StatCard, ...
   constants/theme.ts        colors, spacing, font sizes; change them here
   lib/api.ts                ALL calls to the Django backend go here
-  data/mockLeaderboard.ts   fake data until the backend endpoints exist
+  lib/auth.tsx              who's logged in: useAuth() gives you user, status, refresh, signOut
+  lib/useWeeklyBoard.ts     loads this week's leaderboard each time a screen opens
+  lib/week.ts               date helpers (week label, reset countdown, greeting)
+  lib/workoutHistory.ts     saves each workout you log on this device, for the history screen
 ```
 
-The flow is: Welcome → How it works → Sign up → Leaderboard. "I already have an account" → Login → Leaderboard.
+The flow is: Welcome → How it works → Sign up → Dashboard. "I already have an account" → Login → Dashboard. Reopening the app while logged in goes straight to the Dashboard.
 
 ## 3. The five ideas you need
 
@@ -61,20 +67,22 @@ Try this first: open `src/constants/theme.ts`, change `accent` to `"#4AA3FF"`, a
 
 ## 5. Connecting to the backend
 
-`src/lib/api.ts` has `USE_MOCK = true`. The screens use fake data for now, because the Django app doesn't yet have these endpoints:
+Run Django on port 8000 of the same computer that runs `npx expo start` (see `backend/djangoserver/README.md`):
 
-| Frontend needs | Suggested endpoint | Returns |
-|---|---|---|
-| Sign up | `POST /api/auth/register/` | `{ userId }`, or field errors |
-| Log in | `POST /api/auth/login/` | a token or session |
-| Leaderboard | `GET /api/leaderboard/` | `{ weekStart, currentUserId, entries: [{ userId, displayName, points, workouts, rank }] }` |
+```bash
+python manage.py runserver 0.0.0.0:8000
+```
 
-The backend also needs:
-- **CORS** (`django-cors-headers`). Without it, the browser blocks requests from the Expo web app.
-- A **display name** field on users. Django's built-in User model doesn't have one.
-- An agreed **login method**. Token auth is simpler than session cookies for a mobile app.
+`src/lib/api.ts` finds the backend automatically. In a browser it uses the address the page came from. In Expo Go it uses your laptop's IP, which Expo provides. You shouldn't need to edit `API_BASE`. If you ever do, set `API_OVERRIDE` in `api.ts`, and don't commit it.
 
-Once an endpoint exists, set `USE_MOCK = false` and make the URL in `api.ts` match. On a real phone, `localhost` means the phone itself, so change `API_BASE` to your laptop's IP address.
+Login uses Django's session cookie, so every request sends `credentials: "include"`, and every POST first gets a CSRF token. `request()` in `api.ts` does both for you.
+
+**What the backend doesn't have yet:**
+- **"Who am I?"** The app works out who's logged in from the leaderboard endpoint (`currentUserId`, plus your own row). That's why the app shows usernames, not display names.
+- **A list of your past workouts.** `/leaderboard/logs/` only accepts new workouts, so the app saves its own copy of each workout you log (`src/lib/workoutHistory.ts`). History only shows workouts from that device, and "Under review" doesn't clear after an admin approves.
+- **Editing your display name or email.**
+
+If the backend adds these, only `api.ts` needs to change for the first two.
 
 ## 6. Before you push
 
