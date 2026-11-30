@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { useAuth } from "@/lib/auth";
 
 // HOW IT WORKS — a short intro explaining the scoring rules before sign-up.
 // These numbers come straight from backend/djangoserver/leaderboard/points.py.
@@ -28,6 +29,10 @@ const STEPS = [
 ];
 
 export default function HowItWorks() {
+  // Opened from the Profile tab by someone who already has an account.
+  const { status } = useAuth();
+  const signedIn = status === "signedIn";
+
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.container}>
@@ -59,7 +64,11 @@ export default function HowItWorks() {
       </ScrollView>
 
       <View style={styles.footer}>
-        <Button title="Create my account" onPress={() => router.push("/sign-up")} />
+        {signedIn ? (
+          <Button title="Got it" onPress={() => router.back()} />
+        ) : (
+          <Button title="Create my account" onPress={() => router.push("/sign-up")} />
+        )}
       </View>
     </SafeAreaView>
   );

@@ -1,14 +1,27 @@
-import { router } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { Redirect, router } from "expo-router";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { useAuth } from "@/lib/auth";
 
 // WELCOME SCREEN — the first thing a new user sees.
 // Its only job: say what the app is in one sentence and get them to sign up.
 
 export default function Welcome() {
+  const { status } = useAuth();
+
+  // Already logged in (the login cookie is still valid): skip straight into the app.
+  if (status === "signedIn") return <Redirect href="/home" />;
+  if (status === "loading") {
+    return (
+      <View style={[styles.safe, { alignItems: "center", justifyContent: "center" }]}>
+        <ActivityIndicator color={colors.accent} size="large" />
+      </View>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>

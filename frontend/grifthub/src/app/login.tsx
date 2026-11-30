@@ -8,11 +8,12 @@ import { Button } from "@/components/Button";
 import { TextField } from "@/components/TextField";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { API_BASE, logIn } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 
 // LOGIN SCREEN. Same pattern as sign-up, just fewer fields.
-// (Mock mode: any username + a password of 8+ characters "works".)
 
 export default function Login() {
+  const { refresh } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -27,6 +28,8 @@ export default function Login() {
     setSubmitting(true);
     try {
       const user = await logIn(username, password);
+      // Tell the rest of the app who just logged in before leaving this screen.
+      await refresh();
       if (user.isSuperuser) {
         try {
           await Linking.openURL(`${API_BASE}/admin/`);
@@ -34,7 +37,7 @@ export default function Login() {
           setError("Logged in, but couldn't open Django admin.");
         }
       } else {
-        router.replace("/leaderboard");
+        router.replace("/home");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't log in.");
