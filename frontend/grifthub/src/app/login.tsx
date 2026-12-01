@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import * as Linking from "expo-linking";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -6,12 +7,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
 import { TextField } from "@/components/TextField";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
-import { logIn } from "@/lib/api";
+import { API_BASE, logIn } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 
 // LOGIN SCREEN. Same pattern as sign-up, just fewer fields.
-// (Mock mode: any username + a password of 8+ characters "works".)
 
 export default function Login() {
+  const { refresh } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -25,8 +27,18 @@ export default function Login() {
     setError("");
     setSubmitting(true);
     try {
-      await logIn(username, password);
-      router.replace("/leaderboard");
+      const user = await logIn(username, password);
+      // Tell the rest of the app who just logged in before leaving this screen.
+      await refresh();
+      if (user.isSuperuser) {
+        try {
+          await Linking.openURL(`${API_BASE}/admin/`);
+        } catch {
+          setError("Logged in, but couldn't open Django admin.");
+        }
+      } else {
+        router.replace("/home");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't log in.");
     } finally {

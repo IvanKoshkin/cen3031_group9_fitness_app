@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/Button";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { getLeaderboard, type Leaderboard, type LeaderboardEntry } from "@/lib/api";
+import { resetCountdown, weekLabel } from "@/lib/week";
 
 // WEEKLY LEADERBOARD (Screen 4 in the design doc).
 //
@@ -32,25 +34,6 @@ function addRanks(entries: LeaderboardEntry[]): RankedEntry[] {
   });
 }
 
-// "Oct 19 – Oct 25"
-function weekLabel(weekStart: string) {
-  const start = new Date(weekStart + "T00:00:00");
-  const end = new Date(start);
-  end.setDate(start.getDate() + 6);
-  const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  return `${fmt(start)} – ${fmt(end)}`;
-}
-
-// "Resets in 4d 6h" (next Monday at midnight)
-function resetCountdown(weekStart: string) {
-  const reset = new Date(weekStart + "T00:00:00");
-  reset.setDate(reset.getDate() + 7);
-  const ms = Math.max(0, reset.getTime() - Date.now());
-  const days = Math.floor(ms / 86_400_000);
-  const hours = Math.floor((ms % 86_400_000) / 3_600_000);
-  return days > 0 ? `Resets in ${days}d ${hours}h` : `Resets in ${hours}h`;
-}
-
 export default function LeaderboardScreen() {
   const [data, setData] = useState<Leaderboard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -69,10 +52,12 @@ export default function LeaderboardScreen() {
     }
   }, []);
 
-  // useEffect with [] runs once, when the screen first appears.
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Refetch whenever the tab becomes active, including after logging a workout.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
 
   // ----- loading / error states -----
   if (loading) {
@@ -86,7 +71,7 @@ export default function LeaderboardScreen() {
   if (error || !data) {
     return (
       <SafeAreaView style={[styles.safe, styles.center, { padding: spacing.lg }]}>
-        <Text style={styles.emptyTitle}>Couldn't load the leaderboard</Text>
+        <Text style={styles.emptyTitle}>{"Couldn't load the leaderboard"}</Text>
         <Text style={styles.emptyBody}>{error}</Text>
         <View style={{ alignSelf: "stretch", marginTop: spacing.lg }}>
           <Button
@@ -139,7 +124,7 @@ export default function LeaderboardScreen() {
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>No points yet this week</Text>
               <Text style={styles.emptyBody}>
-                Be the first on the board. Log a workout and you'll show up here.
+                {"Be the first on the board. Log a workout and you'll show up here."}
               </Text>
             </View>
           ) : null
@@ -182,7 +167,7 @@ function MyRankCard({ entry, hasPoints }: { entry: RankedEntry; hasPoints: boole
   );
 }
 
-function Podium({ entries, currentUserId }: { entries: RankedEntry[]; currentUserId: number }) {
+function Podium({ entries, currentUserId }: { entries: RankedEntry[]; currentUserId: number | null }) {
   // Display order is 2nd, 1st, 3rd so the winner stands in the middle.
   const order = [entries[1], entries[0], entries[2]].filter(Boolean);
   const medal = [colors.gold, colors.silver, colors.bronze];
